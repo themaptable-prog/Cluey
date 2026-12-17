@@ -1,1 +1,961 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a18">
+  <meta name="description" content="A tactile puzzle box with one question hidden inside.">
+  <title>The Unasked Question</title>
+  <style>
+:root {
+  color-scheme: dark;
+  --background: #101a18;
+  --ink: #f3e8d5;
+  --muted: #b7bbaa;
+  --bronze: #e9a277;
+  --mint: #bce0ba;
+  --outline: #45534a;
+  --serif: Georgia, 'Times New Roman', serif;
+  font-family: system-ui, sans-serif;
+  background: var(--background);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100svh;
+  padding: 0 clamp(1.125rem, 5vw, 5rem) clamp(1.5rem, 6vw, 5rem);
+  background:
+    radial-gradient(ellipse at 65% 34%, #34453a85, transparent 65%),
+    radial-gradient(circle at 25% 70%, #a9bdb11c .55px, transparent 1px) 0 0 / 5px 5px,
+    linear-gradient(155deg, #162320, #0b1413 75%);
+}
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--mint); outline-offset: 5px; }
+[hidden] { display: none !important; }
+.masthead {
+  position: relative;
+  z-index: 3;
+  max-width: 78rem;
+  margin: auto;
+  min-height: 5.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #65756a53;
+}
+.wordmark { display: flex; align-items: center; gap: .85rem; font-size: .95rem; font-weight: 600; letter-spacing: .035em; }
+.case-mark { position: relative; width: 1.65rem; height: 1.65rem; border: 1px solid var(--bronze); border-radius: .37rem; transform: rotate(-9deg); }
+.case-mark::before { content: ''; position: absolute; inset: .26rem; border: 1px solid #e9a2777d; border-radius: .18rem; }
+.case-mark::after { content: ''; position: absolute; inset: .59rem; background: var(--bronze); border-radius: 50%; }
+.hint-button, .replay {
+  min-height: 44px;
+  padding: .5rem 1rem;
+  border: 1px solid #6c7968;
+  border-radius: .4rem;
+  background: #26332b;
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  cursor: pointer;
+  transition: transform .15s, background .15s;
+}
+.hint-button:hover, .replay:hover { background: #3b4a3f; }
+.hint-button:active, .replay:active, .hint-more:active { transform: translateY(2px); }
+.hint-button span { color: var(--bronze); border: 1px solid #e9a27785; border-radius: 50%; width: 1.13rem; height: 1.13rem; display: grid; place-items: center; font-size: .78rem; }
+.hint-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% - .55rem);
+  width: min(21rem, 100%);
+  padding: 1.15rem;
+  border: 1px solid #838f75;
+  border-radius: .55rem;
+  background: #26362d;
+  box-shadow: 0 14px 34px #0206058a;
+  animation: appear .18s ease both;
+}
+.hint-panel p { margin: 0; line-height: 1.5; }
+.hint-more { margin-top: .55rem; padding: .35rem 0; min-height: 44px; color: var(--bronze); border: 0; background: none; text-decoration: underline; text-underline-offset: .24em; cursor: pointer; }
+.layout {
+  max-width: 78rem;
+  margin: clamp(2.6rem, 7.2vh, 6rem) auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, .79fr) minmax(0, 1.21fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+h1 { margin: 0; font: 400 clamp(3.4rem, 6.6vw, 6.7rem)/.98 var(--serif); letter-spacing: -.068em; }
+h1 em { display: block; font-style: normal; color: var(--bronze); }
+.intro-copy { margin: clamp(1rem, 3.5vw, 2.3rem) 0 0; color: var(--muted); font-size: clamp(1rem, 1.45vw, 1.25rem); line-height: 1.55; }
+.progress { margin-top: clamp(1.6rem, 5vw, 3.75rem); }
+.progress-track {
+  display: grid;
+  grid-template-columns: repeat(4, 2.7rem);
+  gap: .36rem;
+  width: max-content;
+}
+.progress-track span { display: grid; place-items: center; height: 2.35rem; border-radius: .28rem; border: 1px solid #63706675; color: var(--muted); font: .93rem var(--serif); }
+.progress-track .current { background: #543b2e; color: #ffd9b8; border-color: #bb805b; }
+.progress-track .opened { background: #313f34; color: var(--mint); border-color: #85ad84; }
+.progress p { margin: .7rem 0 0; color: var(--muted); font-size: .9rem; }
+.case {
+  position: relative;
+  padding: clamp(.62rem, 2.35vw, 1.3rem);
+  border-radius: 1.4rem;
+  border: 1px solid #6f7861;
+  background:
+    radial-gradient(circle, #d2e2bd40 .45px, transparent .75px) 0 0 / 4px 4px,
+    linear-gradient(146deg, #4b5949, #313f35 42%, #202c25);
+  box-shadow: inset 0 0 0 4px #1018126b, inset 0 1px 1px #e1d8b662, 0 12px 0 -5px #0b120d, 0 28px 65px #040a088c;
+}
+.case-interior {
+  position: relative;
+  border-radius: .8rem;
+  border: 1px solid #9b9e7860;
+  background:
+    radial-gradient(circle, #d2e2bd24 .5px, transparent .8px) 0 0 / 4px 4px,
+    linear-gradient(147deg, #344238, #253229);
+  box-shadow: 0 0 0 2px #18231b, inset 0 0 0 3px #101a152e;
+  padding: 0 clamp(.7rem, 2.5vw, 1.35rem);
+}
+.layer-header { min-height: 4rem; display: flex; justify-content: space-between; align-items: center; padding-inline: .22rem; gap: .5rem; }
+.layer-header h2 { margin: 0; font: 400 clamp(1.25rem, 2.4vw, 1.65rem) var(--serif); }
+.layer-header h2:focus { outline: none; }
+.counter { color: var(--bronze); font: .84rem ui-monospace, monospace; letter-spacing: .11em; }
+.well {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: clamp(20rem, 32vw, 28rem);
+  display: grid;
+  place-items: center;
+  border: 1px solid #748069;
+  border-radius: .53rem;
+  background:
+    radial-gradient(ellipse at 50% 38%, #424d35aa, transparent 70%),
+    repeating-linear-gradient(95deg, #121d1500 0 9px, #8a947112 10px, #121d1500 11px 13px),
+    radial-gradient(circle, #aab38c26 .6px, transparent .95px) 0 0 / 4px 4px,
+    #18251c;
+  box-shadow: inset 0 3px 18px #050b07d1, 0 1px 0 #9caa7936;
+}
+.well::before, .well::after {
+  content: '';
+  position: absolute;
+  top: .65rem;
+  bottom: .65rem;
+  width: .66rem;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    linear-gradient(135deg, transparent 38%, #292f27 41% 53%, transparent 56%) top / .66rem .66rem no-repeat,
+    linear-gradient(135deg, transparent 38%, #292f27 41% 53%, transparent 56%) bottom / .66rem .66rem no-repeat,
+    radial-gradient(circle at 43% 37%, #928b6e 20%, #6a654e 58%, #414533 62%, transparent 70%) top / .66rem .66rem no-repeat,
+    radial-gradient(circle at 43% 37%, #928b6e 20%, #6a654e 58%, #414533 62%, transparent 70%) bottom / .66rem .66rem no-repeat;
+}
+.well::before { left: .65rem; }
+.well::after { right: .65rem; }
+.mechanism { width: 100%; min-width: 0; display: grid; place-items: center; padding: 1.5rem; animation: appear .35s ease both; }
+.case-footer { min-height: 3.4rem; display: grid; place-items: center; padding: .45rem .2rem; text-align: center; }
+.case-footer p { color: #ddd5b6; margin: 0; font-size: .91rem; line-height: 1.35; }
+.case.is-opening .mechanism { animation: disengage .36s ease both; pointer-events: none; }
+.case.is-opening .well { box-shadow: inset 0 0 38px #aade9b63; border-color: #aade9b; }
+.dial-mount {
+  position: relative;
+  width: min(100%, 20.3rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #87916a7a;
+  background: radial-gradient(circle, #080d09 58%, #6c7151 59%, #4c543b 60%, #272f21 67%, #586346 69%, #252f22 70%);
+  box-shadow: 0 10px 19px #060b0770, inset 0 0 0 4px #10191048;
+}
+.tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - .1rem);
+  width: .2rem;
+  transform: rotate(var(--tick));
+  pointer-events: none;
+}
+.tick::before { content: ''; position: absolute; top: 5%; width: 100%; height: 5%; background: #b5ab7b89; border-radius: 2px; }
+.tick.target::before { width: .36rem; height: 8%; top: 2%; left: -.08rem; background: #f3b686; border: 1px solid #ffcfab; box-shadow: 0 0 10px #f0aa7173; transform: rotate(8deg); }
+.knob {
+  width: 77%;
+  aspect-ratio: 1;
+  position: relative;
+  border: 1px solid #eeb284;
+  border-radius: 50%;
+  padding: 0;
+  background:
+    radial-gradient(circle, #0000 54%, #43281c7f 55%, #e4a77c94 56%, #5b3d2b38 61%, #0000 62%),
+    repeating-conic-gradient(from 7deg, #f6bb8e33 0deg 1deg, #4d332472 1.8deg 3deg),
+    conic-gradient(from 30deg, #815032, #c0885f, #5a3626, #9f653e, #d29b70, #815032);
+  box-shadow: 0 0 0 4px #0a100b, 0 6px 11px #010503eb, inset 0 0 7px #2b1e17;
+  transform: rotate(var(--angle, 45deg));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: transform .18s ease-out;
+}
+.knob.grabbing { cursor: grabbing; transition: none; }
+.knob::before {
+  content: '';
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  border: 1px solid #efb48a;
+  background:
+    radial-gradient(circle, #ffd7a713 .6px, transparent .9px) 0 0 / 3px 3px,
+    radial-gradient(circle at 35% 30%, #c98d61, #a56845 54%, #7d4a33);
+  box-shadow: inset 0 0 0 4px #63392050, 0 1px 5px #3c211c;
+}
+.knob::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - .22rem);
+  top: 3%;
+  width: .44rem;
+  height: 24%;
+  border-radius: .35rem;
+  background: #fbe0ae;
+  box-shadow: 0 1px 3px #482917;
+}
+.knob-hub {
+  position: absolute;
+  inset: 36%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #4e4735, #292e22 55%, #20241b);
+  border: 1px solid #ecc195;
+  box-shadow: 0 2px 6px #382218, inset 0 0 0 4px #4b442e, inset 0 0 0 5px #ad8c65;
+}
+.knob-hub::after { content: ''; position: absolute; inset: 35%; border: 1px solid #cda77b; background: #ba8c5b80; border-radius: 30%; transform: rotate(45deg); }
+.rails { width: min(100%, 24rem); display: grid; gap: clamp(.9rem, 3.4vw, 1.6rem); }
+.rail {
+  height: 3.35rem;
+  position: relative;
+  border: 1px solid #7a8060;
+  border-radius: .4rem;
+  background: linear-gradient(#111910, #242d1f 44%, #101a13 45% 55%, #263122 56%, #1a261d);
+  box-shadow: inset 0 3px 7px #020703, 0 2px 5px #030a05;
+}
+.notch { position: absolute; left: var(--slot); top: 0; bottom: 0; width: 2px; background: linear-gradient(#9b9b7180 0 16%, transparent 16% 84%, #9b9b7180 84%); pointer-events: none; }
+.notch.target { width: 5px; background: linear-gradient(#f3b686 0 25%, transparent 25% 75%, #f3b686 75%); box-shadow: 0 0 6px #f3b6863d; }
+.rail.aligned .notch.target { background: linear-gradient(var(--mint) 0 25%, transparent 25% 75%, var(--mint) 75%); }
+.pin {
+  position: absolute;
+  left: var(--position);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 3rem;
+  height: 2.75rem;
+  border-radius: .35rem;
+  border: 1px solid #efbd93;
+  background: repeating-linear-gradient(90deg, #70492b42 0 2px, transparent 3px 6px), linear-gradient(#cf9368, #a36848 48%, #744b34 52%, #9f6344);
+  box-shadow: 0 2px 5px #0a0a05, inset 0 0 0 4px #451e122c;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: left .17s ease-out;
+}
+.pin.grabbing { cursor: grabbing; transition: none; }
+.pin::after { content: ''; position: absolute; inset: 24% 46%; border-radius: 3px; background: #ffe3b7; box-shadow: 0 1px 2px #482918; }
+.rail.aligned .pin::after { background: var(--mint); }
+.seal-mount {
+  width: min(100%, 18.5rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  border: 1px solid #8b8c61;
+  background: radial-gradient(circle, #1b2118 55%, #4a4e36 56% 66%, #282f22 67%, #777c53 69%, #333d2a 70%);
+  box-shadow: 0 7px 15px #050c07a4;
+}
+.seal-light { position: absolute; width: 5%; aspect-ratio: 1; border-radius: 50%; background: #161f17; border: 1px solid #b99c73; }
+.seal-light:nth-child(1) { top: 3%; left: 47.5%; }
+.seal-light:nth-child(2) { top: 47.5%; right: 3%; }
+.seal-light:nth-child(3) { bottom: 3%; left: 47.5%; }
+.seal-light:nth-child(4) { top: 47.5%; left: 3%; }
+.seal-light.lit { background: var(--mint); box-shadow: 0 0 11px #bce0ba; }
+.seal {
+  width: 77%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  border: 1px solid #bb7053;
+  background: conic-gradient(from -90deg, #e5b583 calc(var(--held, 0) * 1turn), transparent 0), linear-gradient(145deg, #a36553, #4a2b28);
+  box-shadow: 0 8px 0 #290f0d, 0 8px 16px #030604cd;
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  transition: transform .15s, box-shadow .15s;
+}
+.seal.pressed { transform: scale(.97) translateY(5px); box-shadow: 0 3px 0 #290f0d, 0 3px 7px #030604cd; }
+.seal::before { content: ''; position: absolute; inset: 5%; border: 1px solid #d99474; border-radius: 47% 53% 49% 51%; background: radial-gradient(circle at 40% 30%, #b2594b, #7c362f 70%); box-shadow: inset 0 0 0 5px #60291f82, inset 0 0 14px #381a17; }
+.seal-print { width: 43%; height: 46%; position: relative; transform: rotate(-18deg); }
+.seal-print i { position: absolute; inset: var(--inset); border: 2px solid #e3a383; border-bottom-color: transparent; border-radius: 52% 48% 48% 44%; box-shadow: 0 -.07rem #652a24; pointer-events: none; }
+.circuit { width: min(77%, 17.5rem); aspect-ratio: 1; position: relative; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; height: 100%; gap: .3rem; }
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: .35rem;
+  border: 1px solid #8e8461;
+  background: linear-gradient(145deg, #51604b, #303d30);
+  box-shadow: 0 3px 5px #070e09;
+  cursor: pointer;
+  transition: transform .13s, background .2s;
+  touch-action: manipulation;
+  --wire: #d49364;
+}
+.tile:active { transform: scale(.94); }
+.tile.live { --wire: #cbe9ad; background: linear-gradient(145deg, #526a49, #334934); }
+.trace { position: absolute; inset: 0; transform: rotate(var(--rotation)); transition: transform .2s cubic-bezier(.2, .68, .45, 1.15); pointer-events: none; }
+.trace i, .trace::after { position: absolute; background: var(--wire); box-shadow: 0 1px 2px #1a2015; }
+.trace::after { content: ''; inset: calc(50% - .33rem); border: 1px solid #ffdfad80; border-radius: 50%; }
+.trace .east, .trace .west { top: calc(50% - .17rem); width: 50%; height: .34rem; }
+.trace .north, .trace .south { left: calc(50% - .17rem); width: .34rem; height: 50%; }
+.trace .east { right: 0; }
+.trace .west { left: 0; }
+.trace .north { top: 0; }
+.trace .south { bottom: 0; }
+.terminal { position: absolute; height: .36rem; width: .92rem; background: #e8a774; display: flex; align-items: center; border-radius: 3px; }
+.terminal::after { content: ''; position: absolute; width: .64rem; height: .64rem; border-radius: 50%; background: inherit; border: 1px solid #ffe8aead; }
+.terminal.in { right: 100%; top: calc(16.67% - .31rem); background: #cbe9ad; box-shadow: 0 0 .6rem #cbe9ad70; }
+.terminal.out { left: 100%; bottom: calc(16.67% - .31rem); }
+.terminal.out::after { right: 0; }
+.case.revealed .well { background: radial-gradient(ellipse, #536147, #27392a 80%); }
+.paper {
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+  width: min(100%, 31rem);
+  border-radius: .22rem;
+  padding: clamp(1.6rem, 4vw, 3.25rem) clamp(.75rem, 3vw, 2rem);
+  color: #3f281d;
+  background: radial-gradient(circle, #b389622b .55px, transparent .85px) 0 0 / 4px 4px, linear-gradient(120deg, #ffe9c8, #f1d2a9);
+  box-shadow: 0 9px 38px #0006;
+}
+.paper::before { content: ''; position: absolute; inset: .55rem; z-index: -1; border: 1px solid #96644674; border-radius: .18rem; }
+.question { margin: 0; font: 400 clamp(1.8rem, 4.7vw, 4.2rem)/1.04 var(--serif); letter-spacing: -.045em; }
+.question span { display: block; animation: settle .68s cubic-bezier(.23,.78,.24,.99) both; }
+.question span + span { color: #853e29; animation-delay: .14s; }
+.replay { color: #ffe8c9; background: #3c4c3d; }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes disengage { 35% { transform: scale(1.016); } to { transform: scale(.94); opacity: 0; } }
+@keyframes settle { from { opacity: 0; transform: translateY(.38em) rotate(-4deg); } to { opacity: 1; transform: none; } }
+@media (max-width: 800px) {
+  body { padding-inline: clamp(.85rem, 4vw, 2rem); }
+  .layout { gap: 1.55rem; }
+  .wide-only { display: none; }
+}
+@media (max-width: 660px) {
+  .masthead { min-height: 3.85rem; }
+  .layout { grid-template-columns: minmax(0, 1fr); margin-top: 1.45rem; gap: 1.05rem; max-width: 31rem; }
+  h1 { font-size: clamp(2.4rem, 8.4vw, 3.85rem); letter-spacing: -.062em; }
+  h1 em { display: inline; }
+  .intro-copy { margin-top: .55rem; line-height: 1.4; }
+  .progress { margin-top: .85rem; display: flex; align-items: center; flex-wrap: wrap; gap: .55rem .75rem; }
+  .progress-track { grid-template-columns: repeat(4, 1.75rem); gap: .24rem; }
+  .progress-track span { height: 1.65rem; font-size: .83rem; }
+  .progress p { margin: 0; }
+  .case { border-radius: 1rem; }
+  .layer-header { min-height: 3.05rem; }
+  .case-footer { min-height: 3.1rem; }
+  .well { min-height: clamp(15.5rem, 67vw, 24rem); }
+  .mechanism { padding: 1.15rem 1.45rem; }
+  .dial-mount { width: min(98%, clamp(12rem, 54vw, 18.8rem)); }
+  .seal-mount { width: min(96%, clamp(11.4rem, 50vw, 16.8rem)); }
+  .circuit { width: min(79%, clamp(10.25rem, 47vw, 16rem)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+}
+</style>
+  </head>
+<body>
+  <header class="masthead">
+    <div class="wordmark"><span class="case-mark" aria-hidden="true"></span><span>The Puzzle Box</span></div>
+    <button class="hint-button" id="hint-button" type="button" aria-controls="hint-panel" aria-expanded="false"><span aria-hidden="true">?</span> Hint</button>
+    <aside id="hint-panel" class="hint-panel" aria-label="Hint" hidden>
+      <p id="hint-text" aria-live="polite"></p>
+      <button class="hint-more" id="hint-more" type="button">Show the move</button>
+    </aside>
+  </header>
 
+  <main class="layout">
+    <section class="introduction" aria-labelledby="title">
+      <h1 id="title">The Unasked <em>Question</em></h1>
+      <p class="intro-copy">There’s something I wanted to ask you.<br class="wide-only"> I left it inside the box.</p>
+      <div class="progress" aria-label="Puzzle progress">
+        <div class="progress-track" aria-hidden="true" id="progress-track"><span>I</span><span>II</span><span>III</span><span>IV</span></div>
+        <p id="progress-label" aria-live="polite">0 of 4 locks opened</p>
+      </div>
+    </section>
+
+    <section class="case" aria-labelledby="layer-title">
+      <div class="case-interior">
+        <header class="layer-header">
+          <h2 id="layer-title" tabindex="-1">The Dial</h2>
+          <span class="counter" id="counter" aria-label="Lock 1 of 4">I / IV</span>
+        </header>
+        <div class="well" id="well">
+          <div class="mechanism" id="mechanism"></div>
+        </div>
+        <div class="case-footer">
+          <p id="inscription">The scratch stays put.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+<script>
+'use strict';
+
+const locks = [
+  {
+    title: 'The Dial',
+    inscription: 'The scratch stays put.',
+    clue: 'The pale line belongs to the dial. That deeper scratch belongs to the box.',
+    move: 'Drag around the edge of the dial until its pale line meets the deeper scratch at the lower left. With a keyboard, turn it using the arrow keys.',
+    build: buildDial,
+  },
+  {
+    title: 'The Pins',
+    inscription: 'Someone left three deeper marks.',
+    clue: 'Each groove has its own mark. Watch what happens when a pin finds it.',
+    move: 'Drag each pin sideways to the bright notch on its track. From the top down, aim for the fifth, second, and fourth notches from the left. Arrow keys move a focused pin.',
+    build: buildPins,
+  },
+  {
+    title: 'The Seal',
+    inscription: 'A light touch leaves a brief impression.',
+    clue: 'The seal can feel your touch for longer than a moment.',
+    move: 'Press the red seal and keep holding for about two seconds. Let all four lights come on. On a keyboard, hold Space or Enter.',
+    build: buildSeal,
+  },
+  {
+    title: 'The Circuit',
+    inscription: 'The light has to pass through every piece.',
+    clue: 'The green terminal is already live. The other one is waiting for a connection.',
+    move: 'Tap a tile to rotate it. Make a single path from the green terminal across the top, back across the middle, then across the bottom into the other terminal.',
+    build: buildCircuit,
+  },
+];
+
+const storageKey = 'the-unasked-question.v1';
+const pinStarts = [1, 4, 0];
+const pinGoals = [4, 1, 3];
+const initialTurns = [1, 1, 2, 3, 0, 1, 2, 1, 0];
+const ports = [[3, 1], [3, 1], [3, 2], [1, 2], [3, 1], [0, 3], [0, 1], [3, 1], [3, 1]];
+const directions = ['north', 'east', 'south', 'west'];
+const romans = ['I', 'II', 'III', 'IV'];
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const frame = document.querySelector('.case');
+let mechanism = document.querySelector('#mechanism');
+const inscription = document.querySelector('#inscription');
+const title = document.querySelector('#layer-title');
+const counter = document.querySelector('#counter');
+const progressLabel = document.querySelector('#progress-label');
+const progressCells = [...document.querySelector('#progress-track').children];
+const hintButton = document.querySelector('#hint-button');
+const hintPanel = document.querySelector('#hint-panel');
+const hintText = document.querySelector('#hint-text');
+const hintMore = document.querySelector('#hint-more');
+
+let state = readProgress();
+let opening = false;
+
+function wrap(value, size) {
+  return ((value % size) + size) % size;
+}
+
+function clamp(value, low, high) {
+  return Math.min(high, Math.max(low, value));
+}
+
+function freshProgress() {
+  return { layer: 0, dial: 1, pins: [...pinStarts], turns: [...initialTurns] };
+}
+
+function readProgress() {
+  const initial = freshProgress();
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const inRange = (number, max) => Number.isInteger(number) && number >= 0 && number <= max;
+    const validList = (list, length, max) => Array.isArray(list) && list.length === length && list.every(value => inRange(value, max));
+    if (saved && inRange(saved.layer, 4) && inRange(saved.dial, 7) &&
+        validList(saved.pins, 3, 4) && validList(saved.turns, 9, 3)) {
+      return saved;
+    }
+  } catch {
+    // The puzzle remains playable when storage is restricted.
+  }
+  return initial;
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    // Progress still lives in memory for this visit.
+  }
+}
+
+function setHint(visible) {
+  hintPanel.hidden = !visible;
+  hintButton.setAttribute('aria-expanded', String(visible));
+}
+
+hintButton.addEventListener('click', () => setHint(hintPanel.hidden));
+hintMore.addEventListener('click', () => {
+  hintText.textContent = locks[state.layer].move;
+  hintButton.focus();
+  hintMore.hidden = true;
+});
+document.addEventListener('pointerdown', event => {
+  if (!hintPanel.hidden && !hintPanel.contains(event.target) && !hintButton.contains(event.target)) {
+    setHint(false);
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !hintPanel.hidden) {
+    setHint(false);
+    hintButton.focus();
+  }
+});
+
+function render(focusTitle = false) {
+  const lock = locks[state.layer];
+  setHint(false);
+  hintButton.disabled = false;
+  hintButton.hidden = !lock;
+  frame.classList.toggle('revealed', !lock);
+  progressCells.forEach((cell, index) => {
+    cell.classList.toggle('opened', index < state.layer);
+    cell.classList.toggle('current', index === state.layer);
+    cell.textContent = index < state.layer ? '✓' : romans[index];
+  });
+  progressLabel.textContent = `${state.layer} of ${locks.length} locks opened`;
+  title.textContent = lock ? lock.title : 'The Question';
+  counter.hidden = !lock;
+  const freshMechanism = mechanism.cloneNode(false);
+  freshMechanism.inert = false;
+  mechanism.replaceWith(freshMechanism);
+  mechanism = freshMechanism;
+  // Build in the replacement element so each layer gets its entrance animation.
+  if (lock) {
+    counter.textContent = `${romans[state.layer]} / IV`;
+    counter.setAttribute('aria-label', `Lock ${state.layer + 1} of ${locks.length}`);
+    hintText.textContent = lock.clue;
+    hintMore.hidden = false;
+    inscription.replaceChildren(lock.inscription);
+    lock.build(freshMechanism);
+  } else {
+    buildReveal(freshMechanism);
+  }
+  if (focusTitle) title.focus({ preventScroll: true });
+}
+
+function openLock() {
+  if (opening) return;
+  opening = true;
+  const focusAfter = frame.contains(document.activeElement);
+  state.layer += 1;
+  saveProgress();
+  setHint(false);
+  hintButton.disabled = true;
+  frame.classList.add('is-opening');
+  mechanism.inert = true;
+  window.setTimeout(() => {
+    opening = false;
+    frame.classList.remove('is-opening');
+    render(focusAfter);
+  }, reducedMotion.matches ? 0 : 360);
+}
+
+function bindDrag(button, handlers) {
+  let pointer = null;
+  let origin;
+  let moved = false;
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || opening || pointer !== null) return;
+    pointer = event.pointerId;
+    origin = { x: event.clientX, y: event.clientY };
+    moved = false;
+    button.setPointerCapture(pointer);
+    button.classList.add('grabbing');
+    handlers.start(event);
+  });
+  button.addEventListener('pointermove', event => {
+    if (event.pointerId !== pointer) return;
+    moved ||= Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 5;
+    if (moved) handlers.move(event);
+  });
+  function settle(event, cancelled) {
+    if (event.pointerId !== pointer) return;
+    pointer = null;
+    button.classList.remove('grabbing');
+    handlers.end(moved, cancelled);
+  }
+  button.addEventListener('pointerup', event => settle(event, false));
+  button.addEventListener('pointercancel', event => settle(event, true));
+  button.addEventListener('lostpointercapture', event => settle(event, true));
+}
+
+function arrowStep(event) {
+  if (event.key === 'ArrowRight' || event.key === 'ArrowUp') return 1;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') return -1;
+  return 0;
+}
+
+function nudge(control, movement) {
+  if (reducedMotion.matches) return;
+  control.animate([
+    { transform: 'var(--rest)' },
+    { transform: `var(--rest) ${movement}` },
+    { transform: 'var(--rest)' },
+  ], { duration: 220, easing: 'ease-out' });
+}
+
+function buildDial(container) {
+  const dialGoal = 5;
+  const mount = document.createElement('div');
+  mount.className = 'dial-mount';
+  for (let index = 0; index < 8; index++) {
+    const tick = document.createElement('span');
+    tick.className = index === dialGoal ? 'tick target' : 'tick';
+    tick.style.setProperty('--tick', `${index * 45}deg`);
+    tick.setAttribute('aria-hidden', 'true');
+    mount.append(tick);
+  }
+  const knob = document.createElement('button');
+  knob.type = 'button';
+  knob.className = 'knob';
+  knob.style.setProperty('--rest', 'rotate(var(--angle))');
+  knob.innerHTML = '<span class="knob-hub" aria-hidden="true"></span>';
+  mount.append(knob);
+  container.append(mount);
+
+  let rotation = state.dial * 45;
+  let settledRotation = rotation;
+  let lastPosition;
+  let center;
+
+  function paint() {
+    knob.style.setProperty('--angle', `${rotation}deg`);
+    const positions = ['top', 'upper right', 'right', 'lower right', 'bottom', 'lower left', 'left', 'upper left'];
+    knob.setAttribute('aria-label', `Dial pointing ${positions[state.dial]}`);
+  }
+  function angle(event) {
+    return Math.atan2(event.clientY - center.y, event.clientX - center.x) * 180 / Math.PI;
+  }
+  function snap() {
+    rotation = Math.round(rotation / 45) * 45;
+    state.dial = wrap(rotation / 45, 8);
+    paint();
+    saveProgress();
+    if (state.dial === dialGoal) openLock();
+  }
+  bindDrag(knob, {
+    start(event) {
+      const bounds = mount.getBoundingClientRect();
+      center = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+      lastPosition = Math.hypot(event.clientX - center.x, event.clientY - center.y) > 12 ? angle(event) : undefined;
+      settledRotation = rotation;
+    },
+    move(event) {
+      if (Math.hypot(event.clientX - center.x, event.clientY - center.y) < 12) {
+        lastPosition = undefined;
+        return;
+      }
+      const position = angle(event);
+      if (lastPosition !== undefined) {
+        rotation += wrap(position - lastPosition + 180, 360) - 180;
+        paint();
+      }
+      lastPosition = position;
+    },
+    end(moved, cancelled) {
+      if (cancelled) {
+        rotation = settledRotation;
+        paint();
+      } else if (moved) {
+        snap();
+      } else {
+        nudge(knob, 'rotate(7deg)');
+      }
+    },
+  });
+  knob.addEventListener('keydown', event => {
+    const step = arrowStep(event);
+    if (!step || opening) return;
+    event.preventDefault();
+    rotation += step * 45;
+    snap();
+  });
+  knob.addEventListener('click', event => {
+    if (event.detail === 0 && !opening) nudge(knob, 'rotate(7deg)');
+  });
+  paint();
+}
+
+function pinPosition(index) {
+  return 14 + index * 18;
+}
+
+function buildPins(container) {
+  const rails = document.createElement('div');
+  rails.className = 'rails';
+  container.append(rails);
+  state.pins.forEach((start, row) => {
+    const rail = document.createElement('div');
+    rail.className = 'rail';
+    for (let index = 0; index < 5; index++) {
+      const notch = document.createElement('span');
+      notch.className = index === pinGoals[row] ? 'notch target' : 'notch';
+      notch.style.setProperty('--slot', `${pinPosition(index)}%`);
+      notch.setAttribute('aria-hidden', 'true');
+      rail.append(notch);
+    }
+    const pin = document.createElement('button');
+    pin.type = 'button';
+    pin.className = 'pin';
+    pin.style.setProperty('--rest', 'translate(-50%, -50%)');
+    rail.append(pin);
+    rails.append(rail);
+    let position = pinPosition(start);
+    let pointerStart;
+    let positionStart;
+    let trackWidth;
+
+    function paint(settled) {
+      pin.style.setProperty('--position', `${position}%`);
+      rail.classList.toggle('aligned', settled && state.pins[row] === pinGoals[row]);
+      pin.setAttribute('aria-label', `Pin ${row + 1}, notch ${state.pins[row] + 1} of 5`);
+    }
+    function snap(index) {
+      state.pins[row] = index;
+      position = pinPosition(index);
+      paint(true);
+      saveProgress();
+      if (state.pins.every((value, slot) => value === pinGoals[slot])) openLock();
+    }
+    bindDrag(pin, {
+      start(event) {
+        pointerStart = event.clientX;
+        positionStart = position;
+        trackWidth = rail.clientWidth;
+      },
+      move(event) {
+        position = clamp(positionStart + (event.clientX - pointerStart) * 100 / trackWidth, 14, 86);
+        paint(false);
+      },
+      end(moved, cancelled) {
+        if (cancelled) {
+          position = positionStart;
+          paint(true);
+        } else if (moved) {
+          snap(Math.round((position - 14) / 18));
+        } else {
+          nudge(pin, 'translateX(4px)');
+        }
+      },
+    });
+    pin.addEventListener('keydown', event => {
+      const step = arrowStep(event);
+      if (!step || opening) return;
+      event.preventDefault();
+      snap(clamp(state.pins[row] + step, 0, 4));
+    });
+    pin.addEventListener('click', event => {
+      if (event.detail === 0 && !opening) nudge(pin, 'translateX(4px)');
+    });
+    paint(true);
+  });
+}
+
+function buildSeal(container) {
+  const mount = document.createElement('div');
+  mount.className = 'seal-mount';
+  const lights = Array.from({ length: 4 }, () => {
+    const light = document.createElement('span');
+    light.className = 'seal-light';
+    light.setAttribute('aria-hidden', 'true');
+    mount.append(light);
+    return light;
+  });
+  const seal = document.createElement('button');
+  seal.type = 'button';
+  seal.className = 'seal';
+  seal.setAttribute('aria-label', 'Wax seal');
+  seal.innerHTML = '<span class="seal-print" aria-hidden="true"><i style="--inset:0"></i><i style="--inset:12%"></i><i style="--inset:24%"></i><i style="--inset:36%"></i></span>';
+  mount.append(seal);
+  container.append(mount);
+  let source = null;
+  let frameRequest;
+  let start;
+  const holdDuration = 1700;
+
+  function paint(fraction) {
+    seal.style.setProperty('--held', fraction);
+    lights.forEach((light, index) => light.classList.toggle('lit', fraction >= (index + 1) / 4));
+  }
+  function animate(now) {
+    const fraction = clamp((now - start) / holdDuration, 0, 1);
+    paint(fraction);
+    if (fraction === 1) {
+      source = null;
+      openLock();
+      return;
+    }
+    frameRequest = requestAnimationFrame(animate);
+  }
+  function hold(input) {
+    if (source !== null || opening) return;
+    source = input;
+    start = performance.now();
+    seal.classList.add('pressed');
+    frameRequest = requestAnimationFrame(animate);
+  }
+  function release(input) {
+    if (source === null || input !== source) return;
+    source = null;
+    cancelAnimationFrame(frameRequest);
+    if (performance.now() - start >= holdDuration) {
+      paint(1);
+      openLock();
+      return;
+    }
+    seal.classList.remove('pressed');
+    paint(0);
+  }
+  seal.addEventListener('contextmenu', event => event.preventDefault());
+  seal.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || source !== null || opening) return;
+    seal.setPointerCapture(event.pointerId);
+    hold(event.pointerId);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    seal.addEventListener(type, event => release(event.pointerId));
+  }
+  seal.addEventListener('keydown', event => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!event.repeat) hold(event.key);
+  });
+  seal.addEventListener('keyup', event => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    release(event.key);
+  });
+  seal.addEventListener('blur', () => release(source));
+  seal.addEventListener('click', event => {
+    if (event.detail !== 0) return;
+    if (source === 'activation') release(source);
+    else hold('activation');
+  });
+}
+
+function buildCircuit(container) {
+  const circuit = document.createElement('div');
+  circuit.className = 'circuit';
+  circuit.innerHTML = '<span class="terminal in" aria-hidden="true"></span><div class="tiles"></div><span class="terminal out" aria-hidden="true"></span>';
+  const grid = circuit.querySelector('.tiles');
+  const totalTurns = [...state.turns];
+  const tiles = ports.map((pair, index) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'tile';
+    const trace = document.createElement('span');
+    trace.className = 'trace';
+    trace.setAttribute('aria-hidden', 'true');
+    pair.forEach(port => {
+      const wire = document.createElement('i');
+      wire.className = directions[port];
+      trace.append(wire);
+    });
+    tile.append(trace);
+    grid.append(tile);
+    tile.addEventListener('click', () => {
+      if (opening) return;
+      totalTurns[index] += 1;
+      state.turns[index] = wrap(totalTurns[index], 4);
+      saveProgress();
+      paint();
+    });
+    return { tile, trace };
+  });
+  container.append(circuit);
+
+  function paint() {
+    const rotatedPorts = ports.map((pair, index) => pair.map(port => wrap(port + state.turns[index], 4)));
+    const powered = new Set();
+    let index = 0;
+    let entry = 3;
+    let connected = false;
+    const rowStep = [-1, 0, 1, 0];
+    const columnStep = [0, 1, 0, -1];
+    while (!powered.has(index) && rotatedPorts[index].includes(entry)) {
+      powered.add(index);
+      const exit = rotatedPorts[index].find(port => port !== entry);
+      if (index === 8 && exit === 1) {
+        connected = true;
+        break;
+      }
+      const row = Math.floor(index / 3) + rowStep[exit];
+      const column = index % 3 + columnStep[exit];
+      if (row < 0 || row > 2 || column < 0 || column > 2) break;
+      index = row * 3 + column;
+      entry = wrap(exit + 2, 4);
+    }
+    tiles.forEach(({ tile, trace }, slot) => {
+      trace.style.setProperty('--rotation', `${totalTurns[slot] * 90}deg`);
+      tile.classList.toggle('live', powered.has(slot));
+      const connections = rotatedPorts[slot].map(direction => directions[direction]).join(' and ');
+      const power = powered.has(slot) ? ', lit' : '';
+      tile.setAttribute('aria-label', `Row ${Math.floor(slot / 3) + 1}, column ${slot % 3 + 1}, ${connections}${power}`);
+    });
+    if (connected && powered.size === tiles.length) openLock();
+  }
+  paint();
+}
+
+function buildReveal(container) {
+  const paper = document.createElement('div');
+  paper.className = 'paper';
+  const question = document.createElement('h3');
+  question.className = 'question';
+  const firstLine = document.createElement('span');
+  const secondLine = document.createElement('span');
+  firstLine.textContent = 'What are the plans';
+  secondLine.textContent = 'for your birthday?';
+  question.append(firstLine, ' ', secondLine);
+  paper.append(question);
+  container.append(paper);
+
+  const replay = document.createElement('button');
+  replay.type = 'button';
+  replay.className = 'replay';
+  replay.textContent = 'Play again';
+  replay.addEventListener('click', () => {
+    state = freshProgress();
+    saveProgress();
+    render(true);
+  });
+  inscription.replaceChildren(replay);
+}
+
+render();
+</script>
+</body>
+</html>
